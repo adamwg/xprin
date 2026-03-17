@@ -90,12 +90,12 @@ func NewRunner(options *testexecutionUtils.Options, testSuiteFile string, testSu
 		verifyPathExists:                  utils.VerifyPathExists,
 		runCommand: func(name string, args ...string) ([]byte, error) {
 			cmd := exec.Command(name, args...) //nolint:gosec // G204 - Used for Crossplane CLI and hooks, caller is trusted
-			cmd.Dir = testSuiteFileDir
+			//cmd.Dir = testSuiteFileDir
 
 			var combined bytes.Buffer
 
 			cmd.Stdout = &combined
-			cmd.Stderr = &combined
+			cmd.Stderr = io.Discard
 			err := cmd.Run()
 
 			return combined.Bytes(), err
@@ -304,13 +304,14 @@ func (r *Runner) runTestCase(testCase api.TestCase, testSuiteResult *engine.Test
 		anyPathExpanded = true
 	}
 
-	testCase.Inputs.Functions, err = r.expandPathRelativeToTestSuiteFile(r.testSuiteFile, testCase.Inputs.Functions)
-	if err != nil {
-		failedExpandedPaths = append(failedExpandedPaths, fmt.Sprintf("failed to expand functions path: %v", err))
-	}
-
-	if err := r.verifyPathExists(testCase.Inputs.Functions); err != nil {
-		unverifiedPaths = append(unverifiedPaths, fmt.Sprintf("functions file or dir not found: %v", err))
+	if testCase.Inputs.Functions != "" {
+		testCase.Inputs.Functions, err = r.expandPathRelativeToTestSuiteFile(r.testSuiteFile, testCase.Inputs.Functions)
+		if err != nil {
+			failedExpandedPaths = append(failedExpandedPaths, fmt.Sprintf("failed to expand functions path: %v", err))
+		}
+		if err := r.verifyPathExists(testCase.Inputs.Functions); err != nil {
+			unverifiedPaths = append(unverifiedPaths, fmt.Sprintf("functions file or dir not found: %v", err))
+		}
 	}
 
 	for i, originalCRDPath := range testCase.Inputs.CRDs {
@@ -434,9 +435,11 @@ func (r *Runner) runTestCase(testCase api.TestCase, testSuiteResult *engine.Test
 		return result.Fail(err)
 	}
 
-	testCase.Inputs.Functions, err = r.copyInput(testCase.Inputs.Functions, "functions")
-	if err != nil {
-		return result.Fail(err)
+	if testCase.Inputs.Functions != "" {
+		testCase.Inputs.Functions, err = r.copyInput(testCase.Inputs.Functions, "functions")
+		if err != nil {
+			return result.Fail(err)
+		}
 	}
 
 	crdsDir := filepath.Join(r.inputsDir, "crds")
@@ -524,7 +527,10 @@ func (r *Runner) runTestCase(testCase api.TestCase, testSuiteResult *engine.Test
 
 	renderArgs := make([]string, 0, len(r.Render)+3)
 	renderArgs = append(renderArgs, r.Render...)
-	renderArgs = append(renderArgs, inputXR, testCase.Inputs.Composition, testCase.Inputs.Functions)
+	renderArgs = append(renderArgs, inputXR, testCase.Inputs.Composition)
+	if testCase.Inputs.Functions != "" {
+		renderArgs = append(renderArgs, testCase.Inputs.Functions)
+	}
 
 	// Add context files if specified (map[string]string)
 	for key, contextFile := range testCase.Inputs.ContextFiles {

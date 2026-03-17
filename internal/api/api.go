@@ -421,9 +421,9 @@ func (tc *TestCase) CheckMandatoryFields() error {
 		allErrors = append(allErrors, "missing mandatory field: composition (it can be specified either in the test case or in the common inputs)")
 	}
 
-	if tc.Inputs.Functions == "" {
-		allErrors = append(allErrors, "missing mandatory field: functions (it can be specified either in the test case or in the common inputs)")
-	}
+	// if tc.Inputs.Functions == "" {
+	// 	allErrors = append(allErrors, "missing mandatory field: functions (it can be specified either in the test case or in the common inputs)")
+	// }
 
 	if len(allErrors) > 0 {
 		return fmt.Errorf("%s", strings.Join(allErrors, "\n    "))
